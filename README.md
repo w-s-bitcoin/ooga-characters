@@ -6,7 +6,7 @@ My characters for [Ooga Booga Land](https://oogabooga.land), kept to the island'
 ## Layout
 
 ```
-ooga.json                         which characters this repository holds (up to four)
+ooga.json                         the one character this repository holds: your own Ooga
 characters/<handle>/character.json  the baked character: the only file the island reads
 characters/<handle>/src/            what it is built from (read by people, never by the island)
 ```
