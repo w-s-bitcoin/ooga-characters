@@ -59,77 +59,73 @@
     axe.weaponLength = 20 * u;
     return axe;
   };
-  // Orange tabby adapted from Rearden’s cat in Ooga Booga Land (The Ooga Booga License).
   const { createNode, addChild } = BL.scene;
-  const CAT = ["#ed9142", "#ffb463", "#9b450f", "#ffe6c3", "#a8d657", "#2b180f", "#f29c91", "#fff5dc", "#f6bf7c"].map(hexToRgb);
-  const T = { fur: 0, mid: 1, stripe: 2, cream: 3, eye: 4, black: 5, pink: 6, white: 7, light: 8 }, CU = 0.025;
-  const mix = (x, y, z) => ((x * 73 + y * 37 + z * 19 + 999) % 7 === 0 ? T.mid : T.fur);
-  const corner = (x, y, z, x0, x1, y0, y1, z0, z1) => (x === x0 || x === x1) + (y === y0 || y === y1) + (z === z0 || z === z1) >= 2;
-  const catBody = () => {
-    const v = BL.models.makeVox();
-    v.fill(-4, 3, 8, 14, -9, 7, (x, y, z) => {
-      if (corner(x, y, z, -4, 3, 8, 14, -9, 7)) return null;
-      if (y === 8 || (z >= 5 && y <= 11 && x >= -2 && x <= 1)) return T.cream;
-      if (y === 14 && (x === -1 || x === 0)) return T.stripe;
-      if ((x <= -3 || x >= 2 || y >= 13) && (z + 30) % 3 === 0) return T.stripe;
-      return mix(x, y, z);
+  const DOG = ["#242222", "#332d2c", "#141314", "#a85b31", "#753919", "#0e0e10", "#d9883d", "#8d98a0", "#d7dee0", "#525d65"].map(hexToRgb);
+  const DU = 0.032;
+  const coat = (x, y, z) => (Math.abs(x * 13 + y * 37 + z * 19) % 11 < 3 ? 1 : 0);
+  const rottweiler = (k) => {
+    const { makeVox, voxelGeometry } = BL.models;
+    const mesh = (v, origin) => voxelGeometry(v, { unit: DU, palette: DOG, origin });
+    const body = makeVox();
+    body.fill(-5, 4, 11, 22, -14, 10, (x, y, z) => {
+      const side = x === -5 || x === 4, top = y === 22;
+      if ((side && (top || y === 11)) || (z === -14 && (side || top))) return null;
+      if (z > 7 && y < 17 && x >= -3 && x <= 2) return y > 13 ? 3 : 4;
+      return top ? 1 : coat(x, y, z);
     });
-    for (const x of [-5, 4]) v.fill(x, x, 9, 12, -8, -4, (xx, y, z) => (z + 30) % 3 === 0 ? T.stripe : mix(xx, y, z));
-    v.fill(-4, 3, 12, 19, 6, 13, (x, y, z) => {
-      if (corner(x, y, z, -4, 3, 12, 19, 6, 13)) return null;
-      if (y === 19 && (x + 30) % 2 === 0) return T.stripe;
-      return mix(x, y, z);
+    body.fill(-4, 3, 16, 25, 8, 13, (x, y, z) => y === 25 && (x === -4 || x === 3) ? null : coat(x, y, z));
+    body.fill(-5, 4, 21, 28, 10, 17, (x, y, z) => {
+      if ((x === -5 || x === 4) && (y === 28 || z === 17)) return null;
+      return coat(x, y, z);
     });
-    for (const x of [-5, 4]) v.fill(x, x, 13, 15, 8, 11, T.light);
-    v.fill(-3, 2, 12, 12, 8, 12, T.cream);
-    v.fill(-2, 1, 13, 15, 13, 14, (x, y, z) => z === 14 && y === 13 ? null : T.cream);
-    v.fill(-1, 0, 15, 15, 14, 14, T.pink);
-    v.fill(-1, 0, 14, 14, 14, 14, T.light);
-    for (const [ix, px] of [[-3, -2], [2, 1]]) {
-      v.fill(Math.min(ix, px), Math.max(ix, px), 16, 17, 13, 13, T.eye);
-      v.fill(px, px, 16, 17, 13, 13, T.black);
-      v.set(ix, 17, 13, T.white);
+    body.fill(-3, 2, 20, 25, 17, 21, (x, y, z) => {
+      if (z === 21 && (y === 25 || x === -3 || x === 2)) return null;
+      return y <= 22 ? 3 : 2;
+    });
+    body.fill(-2, 1, 23, 24, 21, 21, 5);
+    body.fill(-2, 1, 20, 20, 21, 21, 4);
+    for (const side of [-1, 1]) {
+      const edge = side < 0 ? -5 : 4, eye = side < 0 ? -3 : 2;
+      body.fill(edge - 1, edge + 1, 24, 28, 11, 13, (x, y, z) => y === 28 && z === 13 ? null : 2);
+      body.fill(edge, edge + 1, 22, 24, 12, 14, 2);
+      body.set(eye, 27, 17, 3);
+      body.set(eye, 26, 17, 6);
+      body.set(eye, 25, 17, 5);
+      body.set(eye, 22, 17, 3);
     }
-    for (const [x, y] of [[-2, 19], [-1, 18], [0, 18], [1, 19], [-2, 18], [1, 18]]) v.set(x, y, 13, T.stripe);
-    for (const s of [-1, 1]) {
-      const o = s < 0 ? -4 : 3, d = s < 0 ? 1 : -1;
-      v.fill(Math.min(o, o + 2 * d), Math.max(o, o + 2 * d), 20, 20, 8, 10, T.fur);
-      v.fill(Math.min(o, o + d), Math.max(o, o + d), 21, 21, 8, 10, T.fur);
-      v.fill(o, o, 22, 22, 8, 9, T.stripe);
-      v.set(o + d, 20, 10, T.pink);
-      v.set(o + d, 21, 10, T.pink);
+    // Interlocking steel links around the neck; the front links sit just proud of the chest.
+    for (let x = -4; x <= 3; x++) for (const z of [8, 14]) {
+      const y = 19 + (Math.abs(x + 0.5) > 2 ? 1 : 0);
+      body.set(x, y, z, x % 2 === 0 ? 8 : 7);
+      if (x % 2 === 0) body.set(x, y - 1, z, 9);
     }
-    return v;
-  };
-  const catLeg = () => {
-    const v = BL.models.makeVox();
-    v.fill(-1, 0, -8, -1, -1, 0, (x, y) => y <= -7 ? T.white : (y + 30) % 3 === 0 ? T.stripe : T.fur);
-    v.fill(-1, 0, -8, -8, 1, 1, T.white);
-    return v;
-  };
-  const catTail = () => {
-    const v = BL.models.makeVox();
-    const path = [[0, 0], [1, -1], [2, -1], [3, -2], [4, -2], [5, -2], [6, -2], [7, -2], [8, -1], [9, -1], [10, 0], [11, 1], [11, 2]];
-    path.forEach(([y, z], i) => {
-      const c = i >= path.length - 2 ? T.stripe : i % 3 === 2 ? T.stripe : T.fur;
-      v.set(0, y, z, c);
-      if (i < 5) { v.set(-1, y, z, c); v.set(0, y, z - 1, c); v.set(-1, y, z - 1, c); }
-    });
-    return v;
-  };
-  const whiskers = (U) => merge(...[-1, 1].flatMap((s) => [0, 1].map((r) => BL.models.box({ w: 4 * U, h: 0.15 * U, d: 0.15 * U, color: "#fff5dc", offset: { x: s * 3.6 * U - 0.5 * U, y: (13.6 + r * 0.8) * U, z: 14.6 * U } }))));
-  const cat = (k) => {
-    const g = (vox, origin) => BL.models.voxelGeometry(vox, { unit: CU, palette: CAT, origin });
-    const node = createNode({ position: { x: 0.75 * k.h, y: -k.legH, z: -0.15 * k.h }, geometry: merge(g(catBody()), whiskers(CU)) });
-    const leg = g(catLeg(), { x: 0, y: 0, z: 0 });
-    node.legs = [[-3, 4], [2, 4], [-3, -7], [2, -7]].map(([x, z]) => {
-      const n = createNode({ position: { x: x * CU, y: 8 * CU, z: z * CU }, geometry: leg });
+    for (const x of [-5, 4]) for (let z = 9; z <= 13; z++) {
+      body.set(x, 20, z, z % 2 === 0 ? 8 : 7);
+      if (z % 2 === 0) body.set(x, 19, z, 9);
+    }
+    for (const x of [-2, 0]) {
+      body.fill(x, x + 1, 17, 18, 14, 14, (xx, y) => xx === x && y === 17 ? 9 : 8);
+      body.set(x, 18, 15, 7);
+    }
+    const node = createNode({ position: { x: 0.88 * k.h, y: -k.legH, z: -0.25 * k.h }, geometry: mesh(body) });
+    const limb = makeVox();
+    limb.fill(-1, 1, -11, 0, -1, 1, (x, y, z) => y > -4 ? coat(x, y, z) : y > -9 ? 3 : 4);
+    limb.fill(-1, 1, -11, -9, 2, 2, 3);
+    const leg = mesh(limb, { x: 0, y: 0, z: 0 });
+    node.legs = [[-3, 7], [2, 7], [-3, -11], [2, -11]].map(([x, z]) => {
+      const n = createNode({ position: { x: x * DU, y: 11 * DU, z: z * DU }, geometry: leg });
       addChild(node, n);
       return n;
     });
-    node.tail = createNode({ position: { x: 0, y: 12.5 * CU, z: -9.5 * CU }, geometry: g(catTail(), { x: -CU / 2, y: -CU / 2, z: -CU / 2 }) });
+    const tail = makeVox();
+    [[0, 0], [1, -1], [2, -2], [3, -3], [4, -4], [5, -5], [6, -5]].forEach(([y, z], i) => {
+      tail.set(0, y, z, i < 4 ? 0 : 2);
+      if (i < 4) tail.set(-1, y, z, 1);
+      if (i) tail.set(0, y - 1, z, 0);
+    });
+    node.tail = createNode({ position: { x: 0, y: 19 * DU, z: -14 * DU }, geometry: mesh(tail) });
     addChild(node, node.tail);
-    node.packAt = { y: 15 * CU, z: -2 * CU, scale: 0.45 };
+    node.packAt = { y: 23 * DU, z: -2 * DU, scale: 0.45 };
     return node;
   };
   BL.characters.add({
@@ -139,7 +135,7 @@
     look: { portrait: { min: [-1, -2, 0], max: [7, 7, 8] }, stoneAxe: true, hairless: true },
     dress: {
       extras(k) {
-        k.parts.dog = cat(k);
+        k.parts.dog = rottweiler(k);
         addChild(k.root, k.parts.dog);
       },
       model(k) {
