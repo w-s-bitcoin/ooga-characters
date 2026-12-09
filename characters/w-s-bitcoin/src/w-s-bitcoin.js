@@ -125,41 +125,98 @@
       const w = a[1] + (b[1] - a[1]) * f, h = v > 0 ? 2 : 3, d = a[h] + (b[h] - a[h]) * f;
       return Math.pow(Math.abs((x - cx) / (w + 0.003)), 2 / power) + Math.pow(Math.abs(v / (d + 0.003)), 2 / power) < 1;
     };
-    const steel = ["#444e59", "#788692", "#abbac5", "#eef8ff"].map(hexToRgb);
-    const links = [], linkCount = 20;
-    for (let i = 0; i < linkCount; i++) {
-      const a = (i + 0.25) * tau / linkCount, lo = ringPoint(rings[3], a - 0.025), hi = ringPoint(rings[3], a + 0.025);
-      const link = M.forwardLathe(M.torus(0.024, 0.0061, i % 2 ? "#929ca8" : "#c1cad1", 0, 10, 6));
-      for (let j = 1; j < link.verts.length; j += 3) link.verts[j] *= 1.50;
-      if (i % 2) M.turnedY(link, Math.PI / 2);
-      const p = ringPoint(rings[3], a, 0.012);
-      M.along(link, p[0], p[1], p[2], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
-      const q = ringPoint(rings[3], a, 0.013), dir = q.map((x, j) => (x - p[j]) * 1000);
-      // Move each link only as far as needed to clear both the fitted neck and the original voxel surfaces.
-      const intersects = () => {
-        const v = link.verts;
-        for (let j = 0; j < v.length; j += 3) if (insideFur(v[j], v[j + 1], v[j + 2])) return true;
-        for (const f of link.faces) {
-          for (let j = 0; j < f.i.length; j++) {
-            const a = f.i[j] * 3, b = f.i[(j + 1) % f.i.length] * 3;
-            if (insideFur((v[a] + v[b]) / 2, (v[a + 1] + v[b + 1]) / 2, (v[a + 2] + v[b + 2]) / 2)) return true;
-          }
+    const gold = ["#60400f", "#a87123", "#dcaa42", "#ffe6a3"].map(hexToRgb);
+    const sub = (a, b) => a.map((v, j) => v - b[j]);
+    const dot = (a, b) => a.reduce((n, v, j) => n + v * b[j], 0);
+    const unit = (a) => a.map((v) => v / Math.hypot(...a));
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    // Place links by distance along the collar, not by angle, so the curved sections do not leave gaps.
+    const contour = (a) => ringPoint(rings[3], a, 0.014);
+    const divisions = 240, arcs = [0];
+    for (let j = 1; j <= divisions; j++) arcs.push(arcs[j - 1] + Math.hypot(...sub(contour(j * tau / divisions), contour((j - 1) * tau / divisions))));
+    const count = 24, sides = 16, tube = 6, minor = 0.023, thickness = 0.0048;
+    const specs = Array.from({ length: count }, (_, i) => {
+      const length = arcs[divisions] * (i + 0.25) / count;
+      const j = arcs.findIndex((v) => v >= length);
+      const a = (j - 1 + (length - arcs[j - 1]) / (arcs[j] - arcs[j - 1])) * tau / divisions;
+      const p = contour(a), t = unit(sub(contour(a + 0.02), contour(a - 0.02)));
+      const push = unit(sub(ringPoint(rings[3], a, 0.015), p));
+      const radial = unit(push.map((v, k) => v - dot(push, t) * t[k]));
+      const q = i % 2 ? cross(t, radial) : radial;
+      return { p, origin: p, t, q, n: cross(t, q), push, major: 0.033, lift: 0 };
+    });
+    const line = ({ p, t, q, major }, a) => p.map((v, k) => v + t[k] * major * Math.cos(a) + q[k] * minor * Math.sin(a));
+    const buildLink = (spec) => {
+      const g = M.geometry();
+      for (let i = 0; i < sides; i++) {
+        const a = i * tau / sides, base = line(spec, a);
+        for (let j = 0; j < tube; j++) {
+          const b = j * tau / tube, r = thickness * Math.cos(b), lift = thickness * Math.sin(b);
+          M.pushVert(g, ...base.map((v, k) => v + (spec.t[k] * Math.cos(a) + spec.q[k] * Math.sin(a)) * r + spec.n[k] * lift));
         }
-        return false;
-      };
-      for (let n = 0; n < 28 && intersects(); n++) for (let j = 0; j < link.verts.length; j++) link.verts[j] += dir[j % 3] * 0.002;
-      if (intersects()) throw new Error("Rottweiler collar link intersects the neck");
-      // Give the curved steel bright sky-facing bands and dark undersides, without adding glow.
-      const v = link.verts;
-      for (const f of link.faces) {
-        const x = f.i[0] * 3, y = f.i[1] * 3, z = f.i[2] * 3;
-        const ux = v[y] - v[x], uy = v[y + 1] - v[x + 1], uz = v[y + 2] - v[x + 2];
-        const vx = v[z] - v[x], vy = v[z + 1] - v[x + 1], vz = v[z + 2] - v[x + 2];
-        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        const glint = (0.32 * nx + 0.88 * ny + 0.34 * nz) / (Math.hypot(nx, ny, nz) || 1);
-        f.color = steel[glint > 0.69 ? 3 : glint > 0.15 ? 2 : glint > -0.48 ? 1 : 0];
       }
-      links.push(link);
+      for (let i = 0; i < sides; i++) for (let j = 0; j < tube; j++) {
+        const a = (i + 0.5) * tau / sides, b = (j + 0.5) * tau / tube;
+        const normal = spec.t.map((v, k) => (v * Math.cos(a) + spec.q[k] * Math.sin(a)) * Math.cos(b) + spec.n[k] * Math.sin(b));
+        const glint = dot(normal, [0.32, 0.88, 0.34]), k = (i + 1) % sides, l = (j + 1) % tube;
+        M.face(g, [i * tube + j, k * tube + j, k * tube + l, i * tube + l], gold[glint > 0.68 ? 3 : glint > 0.13 ? 2 : glint > -0.49 ? 1 : 0]);
+      }
+      return g;
+    };
+    const clearLink = (g) => {
+      const v = g.verts;
+      for (let j = 0; j < v.length; j += 3) if (insideFur(v[j], v[j + 1], v[j + 2])) return false;
+      for (const f of g.faces) for (let j = 0; j < f.i.length; j++) {
+        const a = f.i[j] * 3, b = f.i[(j + 1) % f.i.length] * 3;
+        if (insideFur((v[a] + v[b]) / 2, (v[a + 1] + v[b + 1]) / 2, (v[a + 2] + v[b + 2]) / 2)) return false;
+      }
+      return true;
+    };
+    const fitLink = (spec) => {
+      let g = buildLink(spec);
+      for (let n = 0; n < 32 && !clearLink(g); n++) {
+        spec.lift += 0.002;
+        spec.p = spec.origin.map((v, k) => v + spec.push[k] * spec.lift);
+        g = buildLink(spec);
+      }
+      if (!clearLink(g)) throw new Error("Gold collar link intersects the neck");
+      return g;
+    };
+    // A linked ring passes through its neighbour's opening exactly once. Include the final closing pair.
+    const through = (a, b) => {
+      let hits = 0;
+      for (let j = 0; j < sides; j++) {
+        const lo = sub(line(a, j * tau / sides), b.p), hi = sub(line(a, (j + 1) * tau / sides), b.p);
+        const d0 = dot(lo, b.n), d1 = dot(hi, b.n);
+        if ((d0 < 0) === (d1 < 0)) continue;
+        const at = lo.map((v, k) => v + (hi[k] - v) * d0 / (d0 - d1));
+        if ((dot(at, b.t) / (b.major - thickness * 0.6)) ** 2 + (dot(at, b.q) / (minor - thickness * 0.6)) ** 2 < 1) hits++;
+      }
+      return hits === 1;
+    };
+    const links = specs.map(fitLink);
+    for (let pass = 0; pass < 8; pass++) {
+      // Feather any outward adjustment along the chain rather than popping one ring away from its neighbours.
+      const minimums = specs.map((s) => s.lift);
+      for (let i = 0; i < count; i++) {
+        const lift = Math.max(...minimums.map((v, j) => v - 0.004 * Math.min(Math.abs(i - j), count - Math.abs(i - j))));
+        const s = specs[i];
+        if (lift <= s.lift + 0.0001) continue;
+        s.lift = lift;
+        s.p = s.origin.map((v, k) => v + s.push[k] * lift);
+        links[i] = fitLink(s);
+      }
+      const gaps = [];
+      for (let i = 0; i < count; i++) {
+        const j = (i + 1) % count;
+        if (!through(specs[i], specs[j]) || !through(specs[j], specs[i])) gaps.push(i, j);
+      }
+      if (!gaps.length) break;
+      if (pass === 7) throw new Error("Unlinked gold collar pairs: " + gaps.join(","));
+      for (const i of new Set(gaps)) {
+        specs[i].major += 0.002;
+        links[i] = fitLink(specs[i]);
+      }
     }
     const node = createNode({ position: { x: 0.88 * k.h, y: -k.legH, z: -0.25 * k.h }, geometry: M.merge(mesh(body), neck, ...links) });
     const makeLeg = (hind) => {
