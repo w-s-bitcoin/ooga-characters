@@ -67,15 +67,16 @@
     const { makeVox, voxelGeometry } = BL.models;
     const mesh = (v, origin) => voxelGeometry(v, { unit: DU, palette: DOG, origin });
     const body = makeVox();
-    body.fill(-5, 4, 11, 22, -14, 10, (x, y, z) => {
-      const side = x === -5 || x === 4, top = y === 22;
-      if ((side && (top || y === 11)) || (z === -14 && (side || top))) return null;
+    body.fill(-6, 5, 11, 23, -14, 10, (x, y, z) => {
+      const side = x === -6 || x === 5, top = y === 23;
+      if (side && (y < 13 || y > 21 || z < -12 || z > 8)) return null;
+      if (z === -14 && top) return null;
       if (z > 7 && y < 17 && x >= -3 && x <= 2) return y > 13 ? 3 : 4;
       return top ? 1 : coat(x, y, z);
     });
-    body.fill(-4, 3, 16, 25, 8, 13, (x, y, z) => y === 25 && (x === -4 || x === 3) ? null : coat(x, y, z));
     body.fill(-5, 4, 21, 28, 10, 17, (x, y, z) => {
-      if ((x === -5 || x === 4) && (y === 28 || z === 17)) return null;
+      if ((x === -5 || x === 4) && (y === 28 || z === 17 || (z <= 11 && y <= 24))) return null;
+      if (y === 21 && z <= 11) return null;
       return coat(x, y, z);
     });
     body.fill(-3, 2, 20, 25, 17, 21, (x, y, z) => {
@@ -93,22 +94,74 @@
       body.set(eye, 25, 17, 5);
       body.set(eye, 22, 17, 3);
     }
-    // DSB's rescue dogs fit collars on a rounded, forward-sloping neck contour.
-    // Follow the same contour with oval links that alternate a quarter turn as they wrap the neck.
-    const M = BL.models;
-    const contour = (a) => {
-      const c = Math.cos(a), sn = Math.sin(a), r = Math.sign(sn) * Math.pow(Math.abs(sn), 0.76);
-      return [-0.5 * DU + 0.172 * Math.sign(c) * Math.pow(Math.abs(c), 0.77), 0.695 - 0.134 * r, 0.356 + 0.117 * r];
+    // As on DSB's rescue dogs, use a forward-sloping cross-section rather than a boxy collar band.
+    // Continuous, faceted rings connect the broad chest to the jaw and keep a clean side silhouette.
+    const M = BL.models, neck = M.geometry(), tau = 2 * Math.PI;
+    const cx = -0.5 * DU, cy = 0.700, cz = 0.360, ay = 0.66, az = Math.sqrt(1 - ay * ay);
+    // axial position, half width, depth toward the throat, depth toward the back of the neck
+    const rings = [[-0.21, 0.176, 0.159, 0.173], [-0.115, 0.180, 0.157, 0.180], [-0.054, 0.154, 0.148, 0.171],
+      [0, 0.143, 0.137, 0.154], [0.052, 0.145, 0.138, 0.146], [0.110, 0.150, 0.141, 0.142], [0.165, 0.117, 0.101, 0.103]];
+    const power = 0.80, curve = (x) => Math.sign(x) * Math.pow(Math.abs(x), power);
+    const ringPoint = ([t, w, throat, back], a, extra = 0) => {
+      const sin = Math.sin(a), v = curve(sin) * ((sin >= 0 ? throat : back) + extra);
+      return [cx + curve(Math.cos(a)) * (w + extra), cy + ay * t - az * v, cz + az * t + ay * v];
     };
-    const links = [];
-    for (let i = 0; i < 20; i++) {
-      const a = (i + 0.25) * Math.PI / 10, p = contour(a), lo = contour(a - 0.02), hi = contour(a + 0.02);
-      const link = M.forwardLathe(M.torus(0.025, 0.0064, i % 2 ? "#929ca8" : "#c1cad1", 0, 10, 6));
-      for (let j = 1; j < link.verts.length; j += 3) link.verts[j] *= 1.52;
-      if (i % 2) M.turnedY(link, Math.PI / 2);
-      links.push(M.along(link, p[0], p[1], p[2], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]));
+    const segments = 20;
+    const ids = rings.map((r) => Array.from({ length: segments }, (_, i) => M.pushVert(neck, ...ringPoint(r, i * tau / segments))));
+    for (let k = 1; k < ids.length; k++) for (let i = 0; i < segments; i++) {
+      const j = (i + 1) % segments, throat = Math.sin((i + 0.5) * tau / segments);
+      const ink = k <= 3 && throat > 0.86 ? DOG[k === 1 ? 3 : 4] : DOG[throat > 0.65 || throat < -0.7 ? 1 : 0];
+      M.face(neck, [ids[k - 1][i], ids[k][i], ids[k][j], ids[k - 1][j]], ink);
     }
-    const node = createNode({ position: { x: 0.88 * k.h, y: -k.legH, z: -0.25 * k.h }, geometry: M.merge(mesh(body), ...links) });
+    M.face(neck, ids[0], DOG[0]);
+    M.face(neck, ids[ids.length - 1].slice().reverse(), DOG[0]);
+    const insideFur = (x, y, z) => {
+      if (body.get(Math.floor(x / DU), Math.floor(y / DU), Math.floor(z / DU)) !== undefined) return true;
+      const t = (y - cy) * ay + (z - cz) * az, v = -(y - cy) * az + (z - cz) * ay;
+      if (t < rings[0][0] || t > rings[rings.length - 1][0]) return false;
+      const j = rings.findIndex((r) => r[0] >= t);
+      if (j === 0) return false;
+      const a = rings[j - 1], b = rings[j], f = (t - a[0]) / (b[0] - a[0]);
+      const w = a[1] + (b[1] - a[1]) * f, h = v > 0 ? 2 : 3, d = a[h] + (b[h] - a[h]) * f;
+      return Math.pow(Math.abs((x - cx) / (w + 0.003)), 2 / power) + Math.pow(Math.abs(v / (d + 0.003)), 2 / power) < 1;
+    };
+    const steel = ["#444e59", "#788692", "#abbac5", "#eef8ff"].map(hexToRgb);
+    const links = [], linkCount = 20;
+    for (let i = 0; i < linkCount; i++) {
+      const a = (i + 0.25) * tau / linkCount, lo = ringPoint(rings[3], a - 0.025), hi = ringPoint(rings[3], a + 0.025);
+      const link = M.forwardLathe(M.torus(0.024, 0.0061, i % 2 ? "#929ca8" : "#c1cad1", 0, 10, 6));
+      for (let j = 1; j < link.verts.length; j += 3) link.verts[j] *= 1.50;
+      if (i % 2) M.turnedY(link, Math.PI / 2);
+      const p = ringPoint(rings[3], a, 0.012);
+      M.along(link, p[0], p[1], p[2], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+      const q = ringPoint(rings[3], a, 0.013), dir = q.map((x, j) => (x - p[j]) * 1000);
+      // Move each link only as far as needed to clear both the fitted neck and the original voxel surfaces.
+      const intersects = () => {
+        const v = link.verts;
+        for (let j = 0; j < v.length; j += 3) if (insideFur(v[j], v[j + 1], v[j + 2])) return true;
+        for (const f of link.faces) {
+          for (let j = 0; j < f.i.length; j++) {
+            const a = f.i[j] * 3, b = f.i[(j + 1) % f.i.length] * 3;
+            if (insideFur((v[a] + v[b]) / 2, (v[a + 1] + v[b + 1]) / 2, (v[a + 2] + v[b + 2]) / 2)) return true;
+          }
+        }
+        return false;
+      };
+      for (let n = 0; n < 28 && intersects(); n++) for (let j = 0; j < link.verts.length; j++) link.verts[j] += dir[j % 3] * 0.002;
+      if (intersects()) throw new Error("Rottweiler collar link intersects the neck");
+      // Give the curved steel bright sky-facing bands and dark undersides, without adding glow.
+      const v = link.verts;
+      for (const f of link.faces) {
+        const x = f.i[0] * 3, y = f.i[1] * 3, z = f.i[2] * 3;
+        const ux = v[y] - v[x], uy = v[y + 1] - v[x + 1], uz = v[y + 2] - v[x + 2];
+        const vx = v[z] - v[x], vy = v[z + 1] - v[x + 1], vz = v[z + 2] - v[x + 2];
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const glint = (0.32 * nx + 0.88 * ny + 0.34 * nz) / (Math.hypot(nx, ny, nz) || 1);
+        f.color = steel[glint > 0.69 ? 3 : glint > 0.15 ? 2 : glint > -0.48 ? 1 : 0];
+      }
+      links.push(link);
+    }
+    const node = createNode({ position: { x: 0.88 * k.h, y: -k.legH, z: -0.25 * k.h }, geometry: M.merge(mesh(body), neck, ...links) });
     const makeLeg = (hind) => {
       const v = makeVox();
       // Round the shoulder or haunch into the body. The front shins stay straight while the hind hock bends back.
@@ -129,7 +182,7 @@
       return mesh(v);
     };
     const nearLeg = makeLeg(false), rearLeg = makeLeg(true);
-    node.legs = [[-3, 7], [2, 7], [-3, -11], [2, -11]].map(([x, z], i) => {
+    node.legs = [[-3.6, 7], [2.6, 7], [-3.6, -11], [2.6, -11]].map(([x, z], i) => {
       const n = createNode({ position: { x: x * DU, y: 11 * DU, z: z * DU }, geometry: i < 2 ? nearLeg : rearLeg });
       addChild(node, n);
       return n;
