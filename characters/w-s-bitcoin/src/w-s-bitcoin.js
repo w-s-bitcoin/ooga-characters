@@ -222,13 +222,57 @@
         links[i] = fitLink(specs[i]);
       }
     }
-    // Seat the fitted chain as a single loop. Keep its drape under the throat while
-    // bringing the crown down onto the coat; the shared transform preserves every interlock.
+    // The back rests on the coat; a smooth, shared drape gives the throat slack
+    // without disconnecting neighboring links.
+    const drape = (x, y, z) => {
+      const v = -(y - cy) * az + (z - cz) * ay;
+      const throat = Math.max(0, Math.min(1, v / 0.174));
+      const slack = throat ** 1.55, shoulder = 4 * throat * (1 - throat);
+      // Follow the outside of the shoulders, then turn down and back toward the chest.
+      return [cx + (x - cx) * (0.97 + 0.11 * shoulder),
+        cy + (y - cy) * 0.895 - 0.021 - 0.101 * slack - 0.021 * shoulder,
+        z - 0.062 * slack - 0.011 * shoulder];
+    };
     for (const { verts } of links) for (let j = 0; j < verts.length; j += 3) {
-      verts[j] = cx + (verts[j] - cx) * 0.97;
-      verts[j + 1] = cy + (verts[j + 1] - cy) * 0.895 - 0.021;
+      [verts[j], verts[j + 1], verts[j + 2]] = drape(verts[j], verts[j + 1], verts[j + 2]);
     }
-    const node = createNode({ position: { x: 0.88 * k.h, y: -k.legH, z: -0.25 * k.h }, geometry: M.merge(mesh(body), neck, ...links) });
+    // Hang from the lowest wire that actually crosses the chest centerline.
+    const chestCenter = 0;
+    let lowest = null;
+    for (const spec of specs) for (let j = 0; j < sides; j++) {
+      const a = drape(...line(spec, j * tau / sides));
+      const b = drape(...line(spec, (j + 1) * tau / sides));
+      if (a[0] === b[0] || (a[0] - chestCenter) * (b[0] - chestCenter) > 0) continue;
+      const f = (chestCenter - a[0]) / (b[0] - a[0]), y = a[1] + f * (b[1] - a[1]), z = a[2] + f * (b[2] - a[2]);
+      if (z > cz && (!lowest || y < lowest[1])) lowest = [chestCenter, y, z];
+    }
+    if (!lowest) throw new Error("No front collar wire for the tag");
+    const [tx, wireY, tz] = lowest, eye = M.geometry(), tag = M.geometry();
+    // The connector surrounds the bottom wire and the tag hangs from the connector.
+    const eyeY = wireY - 0.009, eyeR = 0.015, eyeTube = 0.0038;
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 6; j++) {
+      const a = i * tau / 12, b = j * tau / 6, r = eyeR + eyeTube * Math.cos(b);
+      const h = r * Math.cos(a), d = eyeTube * Math.sin(b);
+      M.pushVert(eye, tx + 0.66 * h + 0.75 * d, eyeY + r * Math.sin(a), tz + 0.75 * h - 0.66 * d);
+    }
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 6; j++) {
+      const k = (i + 1) % 12, l = (j + 1) % 6;
+      M.face(eye, [6 * i + j, 6 * k + j, 6 * k + l, 6 * i + l], gold[j < 2 ? 3 : j < 4 ? 2 : 1]);
+    }
+    const outline = [[-0.021, 0], [-0.037, -0.014], [-0.037, -0.065], [-0.024, -0.082],
+      [0.024, -0.082], [0.037, -0.065], [0.037, -0.014], [0.021, 0]];
+    const tagY = eyeY - 0.012, tagZ = tz + 0.006;
+    const plate = (scale, depth) => outline.map(([x, y]) => M.pushVert(tag,
+      tx + x * scale, tagY + (y + 0.041) * scale - 0.041, tagZ + depth));
+    const back = plate(0.94, -0.006), rim = plate(1, 0.002), front = plate(0.80, 0.007);
+    for (let i = 0; i < outline.length; i++) {
+      const j = (i + 1) % outline.length;
+      M.face(tag, [back[i], back[j], rim[j], rim[i]], gold[0]);
+      M.face(tag, [rim[i], rim[j], front[j], front[i]], gold[i < 2 || i === 7 ? 3 : 2]);
+    }
+    M.face(tag, front.slice().reverse(), hexToRgb("#c6933e"));
+    M.face(tag, back, gold[1]);
+    const node = createNode({ position: { x: 0.88 * k.h, y: -k.legH, z: -0.25 * k.h }, geometry: M.merge(mesh(body), neck, ...links, eye, tag) });
     const makeLeg = (hind) => {
       const v = makeVox();
       // Round the shoulder or haunch into the body. The front shins stay straight while the hind hock bends back.
