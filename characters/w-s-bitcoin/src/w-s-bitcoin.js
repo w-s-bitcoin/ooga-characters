@@ -222,6 +222,12 @@
         links[i] = fitLink(specs[i]);
       }
     }
+    // Seat the fitted chain as a single loop. Keep its drape under the throat while
+    // bringing the crown down onto the coat; the shared transform preserves every interlock.
+    for (const { verts } of links) for (let j = 0; j < verts.length; j += 3) {
+      verts[j] = cx + (verts[j] - cx) * 0.97;
+      verts[j + 1] = cy + (verts[j + 1] - cy) * 0.895 - 0.021;
+    }
     const node = createNode({ position: { x: 0.88 * k.h, y: -k.legH, z: -0.25 * k.h }, geometry: M.merge(mesh(body), neck, ...links) });
     const makeLeg = (hind) => {
       const v = makeVox();
