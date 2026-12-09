@@ -60,7 +60,7 @@
     return axe;
   };
   const { createNode, addChild } = BL.scene;
-  const DOG = ["#242222", "#332d2c", "#141314", "#a85b31", "#753919", "#0e0e10", "#d9883d", "#8d98a0", "#d7dee0", "#525d65"].map(hexToRgb);
+  const DOG = ["#242222", "#332d2c", "#141314", "#a85b31", "#753919", "#0e0e10", "#d9883d"].map(hexToRgb);
   const DU = 0.032;
   const coat = (x, y, z) => (Math.abs(x * 13 + y * 37 + z * 19) % 11 < 3 ? 1 : 0);
   const rottweiler = (k) => {
@@ -93,37 +93,51 @@
       body.set(eye, 25, 17, 5);
       body.set(eye, 22, 17, 3);
     }
-    // Interlocking steel links around the neck; the front links sit just proud of the chest.
-    for (let x = -4; x <= 3; x++) for (const z of [8, 14]) {
-      const y = 19 + (Math.abs(x + 0.5) > 2 ? 1 : 0);
-      body.set(x, y, z, x % 2 === 0 ? 8 : 7);
-      if (x % 2 === 0) body.set(x, y - 1, z, 9);
+    // DSB's rescue dogs fit collars on a rounded, forward-sloping neck contour.
+    // Follow the same contour with oval links that alternate a quarter turn as they wrap the neck.
+    const M = BL.models;
+    const contour = (a) => {
+      const c = Math.cos(a), sn = Math.sin(a), r = Math.sign(sn) * Math.pow(Math.abs(sn), 0.76);
+      return [-0.5 * DU + 0.172 * Math.sign(c) * Math.pow(Math.abs(c), 0.77), 0.695 - 0.134 * r, 0.356 + 0.117 * r];
+    };
+    const links = [];
+    for (let i = 0; i < 20; i++) {
+      const a = (i + 0.25) * Math.PI / 10, p = contour(a), lo = contour(a - 0.02), hi = contour(a + 0.02);
+      const link = M.forwardLathe(M.torus(0.025, 0.0064, i % 2 ? "#929ca8" : "#c1cad1", 0, 10, 6));
+      for (let j = 1; j < link.verts.length; j += 3) link.verts[j] *= 1.52;
+      if (i % 2) M.turnedY(link, Math.PI / 2);
+      links.push(M.along(link, p[0], p[1], p[2], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]));
     }
-    for (const x of [-5, 4]) for (let z = 9; z <= 13; z++) {
-      body.set(x, 20, z, z % 2 === 0 ? 8 : 7);
-      if (z % 2 === 0) body.set(x, 19, z, 9);
-    }
-    for (const x of [-2, 0]) {
-      body.fill(x, x + 1, 17, 18, 14, 14, (xx, y) => xx === x && y === 17 ? 9 : 8);
-      body.set(x, 18, 15, 7);
-    }
-    const node = createNode({ position: { x: 0.88 * k.h, y: -k.legH, z: -0.25 * k.h }, geometry: mesh(body) });
-    const limb = makeVox();
-    limb.fill(-1, 1, -11, 0, -1, 1, (x, y, z) => y > -4 ? coat(x, y, z) : y > -9 ? 3 : 4);
-    limb.fill(-1, 1, -11, -9, 2, 2, 3);
-    const leg = mesh(limb, { x: 0, y: 0, z: 0 });
-    node.legs = [[-3, 7], [2, 7], [-3, -11], [2, -11]].map(([x, z]) => {
-      const n = createNode({ position: { x: x * DU, y: 11 * DU, z: z * DU }, geometry: leg });
+    const node = createNode({ position: { x: 0.88 * k.h, y: -k.legH, z: -0.25 * k.h }, geometry: M.merge(mesh(body), ...links) });
+    const makeLeg = (hind) => {
+      const v = makeVox();
+      // Round the shoulder or haunch into the body. The front shins stay straight while the hind hock bends back.
+      v.fill(-2, 2, -4, 4, -2, 2, (x, y, z) => {
+        const edge = Math.abs(x) === 2, rim = Math.abs(z) === 2;
+        if ((edge && rim) || (y >= 3 && (edge || rim)) || (y <= -3 && edge)) return null;
+        if (hind && y < 0 && z === 2) return null;
+        return coat(x, y, z);
+      });
+      if (hind) v.fill(-1, 1, -3, 3, -3, -2, (x, y, z) => y < -1 && z === -3 ? null : coat(x, y, z));
+      v.fill(-1, 1, -10, -3, -2, 1, (x, y, z) => {
+        const back = hind && y > -9 && y < -5;
+        if (back ? z === 1 : z === -2) return null;
+        if (y >= -6 && z < 1 && (x !== 0 || y === -3)) return y === -6 ? 4 : coat(x, y, z);
+        return y < -8 ? 3 : 4;
+      });
+      v.fill(-1, 1, -11, -10, -1, 2, (x, y, z) => Math.abs(x) === 1 && z === 2 && y === -10 ? null : 3);
+      return mesh(v);
+    };
+    const nearLeg = makeLeg(false), rearLeg = makeLeg(true);
+    node.legs = [[-3, 7], [2, 7], [-3, -11], [2, -11]].map(([x, z], i) => {
+      const n = createNode({ position: { x: x * DU, y: 11 * DU, z: z * DU }, geometry: i < 2 ? nearLeg : rearLeg });
       addChild(node, n);
       return n;
     });
     const tail = makeVox();
-    [[0, 0], [1, -1], [2, -2], [3, -3], [4, -4], [5, -5], [6, -5]].forEach(([y, z], i) => {
-      tail.set(0, y, z, i < 4 ? 0 : 2);
-      if (i < 4) tail.set(-1, y, z, 1);
-      if (i) tail.set(0, y - 1, z, 0);
-    });
-    node.tail = createNode({ position: { x: 0, y: 19 * DU, z: -14 * DU }, geometry: mesh(tail) });
+    tail.fill(-1, 1, -1, 1, -2, 0, (x, y, z) => z === -2 && Math.abs(x) + Math.abs(y) > 1 ? null : coat(x, y, z));
+    tail.fill(0, 0, 0, 1, -3, -3, 1);
+    node.tail = createNode({ position: { x: 0, y: 20 * DU, z: -13.5 * DU }, geometry: mesh(tail, { x: -DU / 2, y: -DU / 2, z: -DU / 2 }) });
     addChild(node, node.tail);
     node.packAt = { y: 23 * DU, z: -2 * DU, scale: 0.45 };
     return node;
