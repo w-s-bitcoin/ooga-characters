@@ -59,12 +59,89 @@
     axe.weaponLength = 20 * u;
     return axe;
   };
+  // Orange tabby adapted from Rearden’s cat in Ooga Booga Land (The Ooga Booga License).
+  const { createNode, addChild } = BL.scene;
+  const CAT = ["#ed9142", "#ffb463", "#9b450f", "#ffe6c3", "#a8d657", "#2b180f", "#f29c91", "#fff5dc", "#f6bf7c"].map(hexToRgb);
+  const T = { fur: 0, mid: 1, stripe: 2, cream: 3, eye: 4, black: 5, pink: 6, white: 7, light: 8 }, CU = 0.025;
+  const mix = (x, y, z) => ((x * 73 + y * 37 + z * 19 + 999) % 7 === 0 ? T.mid : T.fur);
+  const corner = (x, y, z, x0, x1, y0, y1, z0, z1) => (x === x0 || x === x1) + (y === y0 || y === y1) + (z === z0 || z === z1) >= 2;
+  const catBody = () => {
+    const v = BL.models.makeVox();
+    v.fill(-4, 3, 8, 14, -9, 7, (x, y, z) => {
+      if (corner(x, y, z, -4, 3, 8, 14, -9, 7)) return null;
+      if (y === 8 || (z >= 5 && y <= 11 && x >= -2 && x <= 1)) return T.cream;
+      if (y === 14 && (x === -1 || x === 0)) return T.stripe;
+      if ((x <= -3 || x >= 2 || y >= 13) && (z + 30) % 3 === 0) return T.stripe;
+      return mix(x, y, z);
+    });
+    for (const x of [-5, 4]) v.fill(x, x, 9, 12, -8, -4, (xx, y, z) => (z + 30) % 3 === 0 ? T.stripe : mix(xx, y, z));
+    v.fill(-4, 3, 12, 19, 6, 13, (x, y, z) => {
+      if (corner(x, y, z, -4, 3, 12, 19, 6, 13)) return null;
+      if (y === 19 && (x + 30) % 2 === 0) return T.stripe;
+      return mix(x, y, z);
+    });
+    for (const x of [-5, 4]) v.fill(x, x, 13, 15, 8, 11, T.light);
+    v.fill(-3, 2, 12, 12, 8, 12, T.cream);
+    v.fill(-2, 1, 13, 15, 13, 14, (x, y, z) => z === 14 && y === 13 ? null : T.cream);
+    v.fill(-1, 0, 15, 15, 14, 14, T.pink);
+    v.fill(-1, 0, 14, 14, 14, 14, T.light);
+    for (const [ix, px] of [[-3, -2], [2, 1]]) {
+      v.fill(Math.min(ix, px), Math.max(ix, px), 16, 17, 13, 13, T.eye);
+      v.fill(px, px, 16, 17, 13, 13, T.black);
+      v.set(ix, 17, 13, T.white);
+    }
+    for (const [x, y] of [[-2, 19], [-1, 18], [0, 18], [1, 19], [-2, 18], [1, 18]]) v.set(x, y, 13, T.stripe);
+    for (const s of [-1, 1]) {
+      const o = s < 0 ? -4 : 3, d = s < 0 ? 1 : -1;
+      v.fill(Math.min(o, o + 2 * d), Math.max(o, o + 2 * d), 20, 20, 8, 10, T.fur);
+      v.fill(Math.min(o, o + d), Math.max(o, o + d), 21, 21, 8, 10, T.fur);
+      v.fill(o, o, 22, 22, 8, 9, T.stripe);
+      v.set(o + d, 20, 10, T.pink);
+      v.set(o + d, 21, 10, T.pink);
+    }
+    return v;
+  };
+  const catLeg = () => {
+    const v = BL.models.makeVox();
+    v.fill(-1, 0, -8, -1, -1, 0, (x, y) => y <= -7 ? T.white : (y + 30) % 3 === 0 ? T.stripe : T.fur);
+    v.fill(-1, 0, -8, -8, 1, 1, T.white);
+    return v;
+  };
+  const catTail = () => {
+    const v = BL.models.makeVox();
+    const path = [[0, 0], [1, -1], [2, -1], [3, -2], [4, -2], [5, -2], [6, -2], [7, -2], [8, -1], [9, -1], [10, 0], [11, 1], [11, 2]];
+    path.forEach(([y, z], i) => {
+      const c = i >= path.length - 2 ? T.stripe : i % 3 === 2 ? T.stripe : T.fur;
+      v.set(0, y, z, c);
+      if (i < 5) { v.set(-1, y, z, c); v.set(0, y, z - 1, c); v.set(-1, y, z - 1, c); }
+    });
+    return v;
+  };
+  const whiskers = (U) => merge(...[-1, 1].flatMap((s) => [0, 1].map((r) => BL.models.box({ w: 4 * U, h: 0.15 * U, d: 0.15 * U, color: "#fff5dc", offset: { x: s * 3.6 * U - 0.5 * U, y: (13.6 + r * 0.8) * U, z: 14.6 * U } }))));
+  const cat = (k) => {
+    const g = (vox, origin) => BL.models.voxelGeometry(vox, { unit: CU, palette: CAT, origin });
+    const node = createNode({ position: { x: 0.75 * k.h, y: -k.legH, z: -0.15 * k.h }, geometry: merge(g(catBody()), whiskers(CU)) });
+    const leg = g(catLeg(), { x: 0, y: 0, z: 0 });
+    node.legs = [[-3, 4], [2, 4], [-3, -7], [2, -7]].map(([x, z]) => {
+      const n = createNode({ position: { x: x * CU, y: 8 * CU, z: z * CU }, geometry: leg });
+      addChild(node, n);
+      return n;
+    });
+    node.tail = createNode({ position: { x: 0, y: 12.5 * CU, z: -9.5 * CU }, geometry: g(catTail(), { x: -CU / 2, y: -CU / 2, z: -CU / 2 }) });
+    addChild(node, node.tail);
+    node.packAt = { y: 15 * CU, z: -2 * CU, scale: 0.45 };
+    return node;
+  };
   BL.characters.add({
     handle: "w-s-bitcoin",
     joined: 1788800916,
     lastCommit: 1788178261,
     look: { portrait: { min: [-1, -2, 0], max: [7, 7, 8] }, stoneAxe: true, hairless: true },
     dress: {
+      extras(k) {
+        k.parts.dog = cat(k);
+        addChild(k.root, k.parts.dog);
+      },
       model(k) {
         const H = BL.heroBody, { makeVox, voxelGeometry } = BL.models, u = k.u;
         const skin = "#e2a468", brown = "#4a2c17", brownDark = "#3a2011", fur = "#6b4226", furDark = "#553219", cream = "#f1e0b5", creamDark = "#e2cb95";
