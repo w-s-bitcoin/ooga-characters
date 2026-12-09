@@ -116,6 +116,10 @@
     M.face(neck, ids[0], DOG[0]);
     M.face(neck, ids[ids.length - 1].slice().reverse(), DOG[0]);
     const insideFur = (x, y, z) => {
+      // Let the metal sit slightly into the coat, but keep most of each link visible.
+      const side = x - cx, v0 = -(y - cy) * az + (z - cz) * ay;
+      const fur = 0.010 / (Math.hypot(side, v0) || 1);
+      x += side * fur; y -= az * v0 * fur; z += ay * v0 * fur;
       if (body.get(Math.floor(x / DU), Math.floor(y / DU), Math.floor(z / DU)) !== undefined) return true;
       const t = (y - cy) * ay + (z - cz) * az, v = -(y - cy) * az + (z - cz) * ay;
       if (t < rings[0][0] || t > rings[rings.length - 1][0]) return false;
@@ -131,7 +135,7 @@
     const unit = (a) => a.map((v) => v / Math.hypot(...a));
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     // Place links by distance along the collar, not by angle, so the curved sections do not leave gaps.
-    const contour = (a) => ringPoint(rings[3], a, 0.014);
+    const contour = (a) => ringPoint(rings[3], a, 0.002);
     const divisions = 240, arcs = [0];
     for (let j = 1; j <= divisions; j++) arcs.push(arcs[j - 1] + Math.hypot(...sub(contour(j * tau / divisions), contour((j - 1) * tau / divisions))));
     const count = 24, sides = 16, tube = 6, minor = 0.023, thickness = 0.0048;
@@ -140,7 +144,7 @@
       const j = arcs.findIndex((v) => v >= length);
       const a = (j - 1 + (length - arcs[j - 1]) / (arcs[j] - arcs[j - 1])) * tau / divisions;
       const p = contour(a), t = unit(sub(contour(a + 0.02), contour(a - 0.02)));
-      const push = unit(sub(ringPoint(rings[3], a, 0.015), p));
+      const push = unit(sub(ringPoint(rings[3], a, 0.003), p));
       const radial = unit(push.map((v, k) => v - dot(push, t) * t[k]));
       const q = i % 2 ? cross(t, radial) : radial;
       return { p, origin: p, t, q, n: cross(t, q), push, major: 0.033, lift: 0 };
