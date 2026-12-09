@@ -228,13 +228,25 @@
       const v = -(y - cy) * az + (z - cz) * ay;
       const throat = Math.max(0, Math.min(1, v / 0.174));
       const slack = throat ** 1.55, shoulder = 4 * throat * (1 - throat);
-      // Follow the outside of the shoulders, then turn down and back toward the chest.
+      // Let the tag pull the two sides into a shallow V, with a soft bend at the center.
+      const reach = Math.hypot(x, 0.009) - 0.009;
+      const tension = 0.58 * reach * slack;
       return [cx + (x - cx) * (0.97 + 0.11 * shoulder),
-        cy + (y - cy) * 0.895 - 0.021 - 0.101 * slack - 0.021 * shoulder,
-        z - 0.062 * slack - 0.011 * shoulder];
+        cy + (y - cy) * 0.895 - 0.021 - 0.106 * slack - 0.021 * shoulder + tension,
+        z - 0.071 * slack - 0.011 * shoulder];
     };
     for (const { verts } of links) for (let j = 0; j < verts.length; j += 3) {
       [verts[j], verts[j + 1], verts[j + 2]] = drape(verts[j], verts[j + 1], verts[j + 2]);
+    }
+    // Tuck the outer edge of the right-hand shoulder link into the coat.
+    // Blend the same local displacement into adjacent metal at the interlocks.
+    const shoulderLink = links[0].verts;
+    let outer = 0;
+    for (let j = 3; j < shoulderLink.length; j += 3) if (shoulderLink[j] > shoulderLink[outer]) outer = j;
+    const [sx, sy, sz] = shoulderLink.slice(outer, outer + 3);
+    for (const { verts } of links) for (let j = 0; j < verts.length; j += 3) {
+      const distance = ((verts[j] - sx) / 0.060) ** 2 + ((verts[j + 1] - sy) / 0.053) ** 2 + ((verts[j + 2] - sz) / 0.050) ** 2;
+      verts[j] -= 0.024 * Math.max(0, 1 - distance) ** 2;
     }
     // Hang from the lowest wire that actually crosses the chest centerline.
     const chestCenter = 0;
@@ -247,7 +259,7 @@
       if (z > cz && (!lowest || y < lowest[1])) lowest = [chestCenter, y, z];
     }
     if (!lowest) throw new Error("No front collar wire for the tag");
-    const [tx, wireY, tz] = lowest, eye = M.geometry(), tag = M.geometry();
+    const [tx, wireY, tz] = lowest, eye = M.geometry(), disk = M.geometry();
     // The connector surrounds the bottom wire and the tag hangs from the connector.
     const eyeY = wireY - 0.009, eyeR = 0.015, eyeTube = 0.0038;
     for (let i = 0; i < 12; i++) for (let j = 0; j < 6; j++) {
@@ -259,20 +271,20 @@
       const k = (i + 1) % 12, l = (j + 1) % 6;
       M.face(eye, [6 * i + j, 6 * k + j, 6 * k + l, 6 * i + l], gold[j < 2 ? 3 : j < 4 ? 2 : 1]);
     }
-    const outline = [[-0.021, 0], [-0.037, -0.014], [-0.037, -0.065], [-0.024, -0.082],
-      [0.024, -0.082], [0.037, -0.065], [0.037, -0.014], [0.021, 0]];
-    const tagY = eyeY - 0.012, tagZ = tz + 0.006;
-    const plate = (scale, depth) => outline.map(([x, y]) => M.pushVert(tag,
-      tx + x * scale, tagY + (y + 0.041) * scale - 0.041, tagZ + depth));
-    const back = plate(0.94, -0.006), rim = plate(1, 0.002), front = plate(0.80, 0.007);
-    for (let i = 0; i < outline.length; i++) {
-      const j = (i + 1) % outline.length;
-      M.face(tag, [back[i], back[j], rim[j], rim[i]], gold[0]);
-      M.face(tag, [rim[i], rim[j], front[j], front[i]], gold[i < 2 || i === 7 ? 3 : 2]);
+    // Keep the disk flat and let the small connector ring carry it.
+    const radius = 0.037, diskY = eyeY - 0.012 - radius, diskZ = tz + 0.006;
+    const plate = (depth) => Array.from({ length: 24 }, (_, i) => {
+      const a = i * tau / 24;
+      return M.pushVert(disk, tx - radius * Math.sin(a), diskY + radius * Math.cos(a), diskZ + depth);
+    });
+    const back = plate(-0.003), front = plate(0.003), flatGold = hexToRgb("#dbad52");
+    for (let i = 0; i < front.length; i++) {
+      const j = (i + 1) % front.length;
+      M.face(disk, [back[i], back[j], front[j], front[i]], gold[1]);
     }
-    M.face(tag, front.slice().reverse(), hexToRgb("#c6933e"));
-    M.face(tag, back, gold[1]);
-    const node = createNode({ position: { x: 0.88 * k.h, y: -k.legH, z: -0.25 * k.h }, geometry: M.merge(mesh(body), neck, ...links, eye, tag) });
+    M.face(disk, front.slice().reverse(), flatGold);
+    M.face(disk, back, flatGold);
+    const node = createNode({ position: { x: 0.88 * k.h, y: -k.legH, z: -0.25 * k.h }, geometry: M.merge(mesh(body), neck, ...links, eye, disk) });
     const makeLeg = (hind) => {
       const v = makeVox();
       // Round the shoulder or haunch into the body. The front shins stay straight while the hind hock bends back.
