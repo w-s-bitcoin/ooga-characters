@@ -315,7 +315,7 @@
     tail.fill(0, 0, 0, 1, -3, -3, 1);
     node.tail = createNode({ position: { x: 0, y: 20 * DU, z: -13.5 * DU }, geometry: mesh(tail, { x: -DU / 2, y: -DU / 2, z: -DU / 2 }) });
     addChild(node, node.tail);
-    node.packAt = { y: 23 * DU, z: -2 * DU, scale: 0.45 };
+    node.packAt = { y: 24 * DU - 0.006, z: -6.7 * DU, scale: 0.67 };
     return node;
   };
   BL.characters.add({
