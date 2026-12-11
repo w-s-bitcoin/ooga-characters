@@ -101,8 +101,7 @@
     look: { portrait: { min: [-1, -2, 0], max: [7, 7, 8] }, stoneAxe: true, hairless: true, petRidesHat: true },
     dress: {
       extras(k) {
-        k.parts.dog = BL.reptilePets.create("bearded-dragon", { hip: k.legH, traits: k.traits });
-        portableHide(k.parts.dog, k.parts.dog.spine[2]);
+        k.parts.dog = BL.reptilePets.create("crocodile", { hip: k.legH, traits: k.traits });
         addChild(k.root, k.parts.dog);
       },
       model(k) {
