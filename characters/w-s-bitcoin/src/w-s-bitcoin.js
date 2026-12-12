@@ -159,7 +159,7 @@
     const tones = ["#d27a47", deep, jade, deep, skin, skin, skin, "#d17a46", skin];
     H.loft(upper, [cap(0.72, 0.94, 1.12, 0.44, 0.09), cap(0.42, 1.68, 1.86, 0.72, 0.04),
       cap(-0.44, 2.2, 2.32, 0.92, -0.08), cap(-1.29, 2.15, 2.21, 0.96, -0.21), ...bicep],
-      ["#e1985d", skin, skin, ...tones]);
+      [skin, skin, skin, ...tones]);
     const tucked = bicep.map(([y, w, d, cut, x, z, back, tilt]) => {
       const inset = Math.max(0, y + 3.92) * 0.15;
       return [y, w, d - inset, cut, x, z - inset, back, tilt];
@@ -443,7 +443,7 @@
     handle: "w-s-bitcoin",
     joined: 1788800916,
     lastCommit: 1788178261,
-    look: { height: 1.18, portrait: { min: [-1, -2, 0], max: [7, 7, 8] }, stoneAxe: true, hairless: true, petRidesHat: true },
+    look: { height: 1.3, portrait: { min: [-1, -2, 0], max: [7, 7, 8] }, stoneAxe: true, hairless: true, petRidesHat: true },
     dress: {
       extras(k) {
         k.parts.dog = BL.reptilePets.create("crocodile", { hip: k.legH, traits: k.traits });
