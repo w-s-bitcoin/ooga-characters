@@ -443,7 +443,7 @@
     handle: "w-s-bitcoin",
     joined: 1788800916,
     lastCommit: 1788178261,
-    look: { height: 1.3, portrait: { min: [-1, -2, 0], max: [7, 7, 8] }, stoneAxe: true, hairless: true, petRidesHat: true },
+    look: { height: 1.22, portrait: { min: [-1, -2, 0], max: [7, 7, 8] }, stoneAxe: true, hairless: true, petRidesHat: true },
     dress: {
       extras(k) {
         k.parts.dog = BL.reptilePets.create("crocodile", { hip: k.legH, traits: k.traits });
