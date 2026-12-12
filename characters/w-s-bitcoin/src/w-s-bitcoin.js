@@ -372,11 +372,14 @@
   const appleHead = (u) => {
     const g = geometry(), H = BL.heroBody, F = H.FRONT;
     const red = "#d52b24", crimson = "#941623", hair = "#32191b", chestnut = "#6c3723";
+    const rim = [6.93, 1.91, 1.65, 0.87, 0, -0.48], recess = [6.51, 0.58, 0.62, 0.26, 0, -0.5];
+    H.loft(g, [rim, recess], crimson, [false, false]);
+    for (const panel of g.faces) panel.i.reverse();
+    H.loft(g, [recess, [6.53, 0.23, 0.3, 0.13, 0, -0.5]], hide, [false, true]);
     H.loft(g, [[0.05, 1.93, 1.84, 0.86], [1.04, 2.97, 2.86, 1.09, 0, -0.09],
       [2.36, 3.44, 3.28, 0.74, 0, -0.3, [1.79, 1.77]], [4.23, 3.6, 3.28, 0.84, 0, -0.3, [1.83, 1.77]],
-      [5.41, 3.49, 3.21, 1.34, 0, -0.35], [6.34, 2.86, 2.67, 1.28, 0, -0.45],
-      [6.93, 1.91, 1.65, 0.87, 0, -0.48], [6.51, 0.58, 0.62, 0.26, 0, -0.5], [6.53, 0.23, 0.3, 0.13, 0, -0.5]],
-      [crimson, "#b22022", red, "#e73623", "#f04324", "#e6321c", crimson, hide]);
+      [5.41, 3.49, 3.21, 1.34, 0, -0.35], [6.34, 2.86, 2.67, 1.28, 0, -0.45], rim],
+      [crimson, "#b22022", red, "#e73623", "#f04324", "#e6321c"], [true, false]);
     H.loft(g, [[-2.49, 0.72, 0.82, 0.4, 0, 2.6], [-1.41, 2.17, 1.43, 0.67, 0, 2.79],
       [-0.21, 2.95, 1.95, 0.96, 0, 2.46], [1.37, 3.24, 1.54, 0.7, 0, 2.18], [1.94, 2.53, 0.93, 0.56, 0, 2.41]], [ink, hair, "#46201c", ink]);
     for (const side of [-1, 1]) {
@@ -415,7 +418,9 @@
       [-0.79, 0.88, 0.68, 0.35, 0, 4.03]], [hair, chestnut, bronze, gold, sun, "#56291b"]);
     H.noseBlock(g, H.rect(-1.09, 1.09, 1.66, 3.73, 2.94, 0.47), F, 1.67, "#bc1b19", crimson);
     H.poly(g, [[-0.34, 5.53, 2.85], [0, 5.01, 3.02], [0.34, 5.53, 2.85], [0, 5.99, 2.53]], sun, F, 0.14);
-    const stalk = tube({ rings: 4, segments: 6, path: (t) => ({ x: 0.54 * t * t, y: 6.26 + 2.73 * t, z: -0.5 - 0.26 * t }), radius: (t) => 0.4 - 0.16 * t, colorFn: (t) => t > 0.8 ? "#995326" : hide });
+    const rings = 4, segments = 6;
+    const stalk = tube({ rings, segments, path: (t) => ({ x: 0.54 * t * t, y: 6.26 + 2.73 * t, z: -0.5 - 0.26 * t }), radius: (t) => 0.4 - 0.16 * t, colorFn: () => hide });
+    BL.models.face(stalk, Array.from({ length: segments }, (_, i) => rings * segments + i), hexToRgb("#995326"));
     const face = (closed) => {
       const eyes = geometry();
       for (const side of [-1, 1]) {
